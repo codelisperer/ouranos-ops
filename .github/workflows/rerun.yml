@@ -1,0 +1,27 @@
+# Re-run the failed and cancelled jobs of one workflow run, once, for the cloud PM session,
+# which cannot re-run jobs itself. Meant for a job that never ran, such as a macOS job that
+# GitHub found no runner for.
+#
+# Trigger: repository_dispatch "rerun" with client_payload {repo, run_id}.
+# scripts/rerun-unstarted.sh refuses a run that has not finished, that succeeded, or that is
+# past its first attempt.
+name: rerun
+
+on:
+  repository_dispatch:
+    types: [rerun]
+
+permissions: {}
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Re-run the failed jobs
+        env:
+          GH_TOKEN: ${{ secrets.OPS_TOKEN }}
+          REPO: ${{ github.event.client_payload.repo }}
+          RUN_ID: ${{ github.event.client_payload.run_id }}
+        run: scripts/rerun-unstarted.sh | tee -a "$GITHUB_STEP_SUMMARY"
