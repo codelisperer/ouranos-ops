@@ -1,0 +1,23 @@
+# Start a verify run on a train/* or work/* branch of codelisperer/ouranos for the cloud PM
+# session, which cannot dispatch workflows itself.
+#
+# Trigger: repository_dispatch "dispatch-verify" with client_payload {ref}.
+name: dispatch-verify
+
+on:
+  repository_dispatch:
+    types: [dispatch-verify]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dispatch verify.yml
+        env:
+          GH_TOKEN: ${{ secrets.OPS_TOKEN }}
+          REF: ${{ github.event.client_payload.ref }}
+        run: scripts/dispatch-verify.sh | tee -a "$GITHUB_STEP_SUMMARY"

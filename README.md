@@ -12,6 +12,7 @@ This repository is public. Nothing written here may name a client, an app's priv
 |---|---|---|
 | `board` | every 6 hours, and `repository_dispatch` type `board-read` | Writes `board/codelisperer-1.json`: each public item on the board with its repository, number, title, state, Status and Agent. Commits it only when it changed, so the commit history records board changes. |
 | `board` | `repository_dispatch` type `board-write`, payload `{"repo", "number", "field", "value"}` | Sets Status or Agent on one issue or pull request, adding it to the board first if needed, reads the value back and fails if it differs, then takes a snapshot. |
+| `dispatch-verify` | `repository_dispatch` type `dispatch-verify`, payload `{"ref"}` | Starts `verify.yml` on a `train/*` or `work/*` branch of `codelisperer/ouranos`. A train that changes check counts needs a dispatched run to take its README rows from. |
 | `rerun` | `repository_dispatch` type `rerun`, payload `{"repo", "run_id"}` | Re-runs the failed and cancelled jobs of a finished, unsuccessful run that is on its first attempt. For a job GitHub never found a runner for. |
 
 The cloud session sends an event like this:
@@ -39,7 +40,7 @@ The workflows need one secret, `OPS_TOKEN`, a fine-grained personal access token
 1. GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.
 2. Resource owner: `codelisperer`. Expiration: one year, and note the date, because the workflows fail when it expires.
 3. Repository access: only selected repositories, `codelisperer/ouranos`.
-4. Repository permissions: Actions read and write (for `rerun`), Issues read, Pull requests read, Metadata read.
+4. Repository permissions: Actions read and write (for `rerun` and `dispatch-verify`), Issues read, Pull requests read, Metadata read.
 5. Organization permissions: Projects read and write.
 6. If the organization requires approval for fine-grained tokens, approve it under the organization's Settings, Personal access tokens.
 7. In this repository, Settings, Secrets and variables, Actions, New repository secret: name `OPS_TOKEN`, value the token.
