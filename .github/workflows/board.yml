@@ -1,0 +1,62 @@
+# Read and write the codelisperer Projects board for the cloud PM session.
+#
+# Triggers:
+#   - schedule: a snapshot every 6 hours.
+#   - repository_dispatch "board-read": a snapshot now.
+#   - repository_dispatch "board-write" with client_payload {repo, number, field, value}:
+#     set one field, read it back, then take a snapshot.
+#
+# Only people and apps with write access to this repository can send repository_dispatch,
+# and this workflow has no pull_request trigger, so code from a fork never runs with the
+# secret. Payload values reach the scripts only through environment variables, never by
+# being written into the shell script text.
+name: board
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  repository_dispatch:
+    types: [board-read, board-write]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: board
+  cancel-in-progress: false
+
+env:
+  OWNER: codelisperer
+  PROJECT: "1"
+
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the requested field
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'board-write'
+        env:
+          GH_TOKEN: ${{ secrets.OPS_TOKEN }}
+          REPO: ${{ github.event.client_payload.repo }}
+          NUMBER: ${{ github.event.client_payload.number }}
+          FIELD: ${{ github.event.client_payload.field }}
+          VALUE: ${{ github.event.client_payload.value }}
+        run: scripts/board-write.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Take a snapshot of the board
+        env:
+          GH_TOKEN: ${{ secrets.OPS_TOKEN }}
+        run: |
+          scripts/board-read.sh > "board/$OWNER-$PROJECT.json"
+          echo "board: $(jq length "board/$OWNER-$PROJECT.json") public items" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the snapshot if it changed
+        run: |
+          git add board/
+          if git diff --cached --quiet; then echo "board: snapshot unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "board: snapshot after ${{ github.event_name }} ${{ github.event.action }}"
+          git push -q origin HEAD:main
